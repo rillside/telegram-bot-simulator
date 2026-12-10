@@ -195,6 +195,21 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleSendMedia = async (file: File, mediaType: 'photo' | 'video' | 'document', caption?: string) => {
+    if (!activeChat || !activeUser) return;
+    try {
+      await api.sendMediaMessage({
+        chat_id: activeChat.id,
+        user_id: activeUser.id,
+        media_type: mediaType,
+        file,
+        text: caption,
+      });
+    } catch (err) {
+      console.error('Failed to send media message:', err);
+    }
+  };
+
   const handleInlineClick = async (messageId: number, callbackData: string) => {
     if (!activeChat || !activeUser) return;
     try {
@@ -294,6 +309,7 @@ export const App: React.FC = () => {
           debugMode={debugMode}
           onToggleDebugMode={() => setDebugMode(!debugMode)}
           onSendMessage={handleSendMessage}
+          onSendMedia={handleSendMedia}
           onInlineClick={handleInlineClick}
         />
 

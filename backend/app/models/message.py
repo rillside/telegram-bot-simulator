@@ -15,7 +15,7 @@ class Message(Base):
     text = Column(Text, nullable=True)
     reply_to_message_id = Column(Integer, nullable=True)
     reply_markup = Column(JSON, nullable=True)
-    media_type = Column(String(32), nullable=True)  # photo, document
+    media_type = Column(String(32), nullable=True)  # photo, video, document
     media_url = Column(String(512), nullable=True)
     file_name = Column(String(256), nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

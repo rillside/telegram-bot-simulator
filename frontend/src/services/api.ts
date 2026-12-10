@@ -76,6 +76,30 @@ export const api = {
     return res.json();
   },
 
+  async sendMediaMessage(data: {
+    chat_id: number;
+    user_id: number;
+    media_type: 'photo' | 'video' | 'document';
+    file: File;
+    text?: string;
+    reply_to_message_id?: number;
+  }): Promise<Message> {
+    const form = new FormData();
+    form.append('chat_id', String(data.chat_id));
+    form.append('user_id', String(data.user_id));
+    form.append('media_type', data.media_type);
+    form.append('file', data.file);
+    if (data.text) form.append('text', data.text);
+    if (data.reply_to_message_id) form.append('reply_to_message_id', String(data.reply_to_message_id));
+
+    const res = await fetch(`${BASE}/messages/upload`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!res.ok) throw new Error((await res.json()).detail || 'Failed to send media message');
+    return res.json();
+  },
+
   async clickInlineButton(data: {
     chat_id: number;
     user_id: number;

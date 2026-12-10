@@ -17,6 +17,44 @@ from backend.app.bot_api.keyboards import parse_reply_markup
 from backend.app.bot_api.updates import build_message_dict
 from backend.app.bot_api.polling import update_queue_manager
 
+def _build_media_fields(media_type: Optional[str], file_name: Optional[str]):
+    """Given a stored media_type/file_name, fabricate the Telegram-shaped
+    photo/video/document objects so downstream updates carry a real field
+    the bot library (aiogram/pyTelegramBotAPI) recognizes."""
+    photo_sizes = None
+    video_obj = None
+    document_obj = None
+    if not media_type:
+        return photo_sizes, video_obj, document_obj
+
+    file_id = f"{media_type}_{uuid.uuid4().hex[:12]}"
+    if media_type == "photo":
+        photo_sizes = [{
+            "file_id": file_id,
+            "file_unique_id": f"u_{file_id}",
+            "width": 800,
+            "height": 600,
+            "file_size": 10240
+        }]
+    elif media_type == "video":
+        video_obj = {
+            "file_id": file_id,
+            "file_unique_id": f"u_{file_id}",
+            "width": 1280,
+            "height": 720,
+            "duration": 0,
+            "file_name": file_name,
+            "file_size": 102400
+        }
+    elif media_type == "document":
+        document_obj = {
+            "file_id": file_id,
+            "file_unique_id": f"u_{file_id}",
+            "file_name": file_name,
+            "file_size": 2048
+        }
+    return photo_sizes, video_obj, document_obj
+
 async def handle_get_me(bot: Bot, params: Dict[str, Any], db: AsyncSession, files=None) -> Dict[str, Any]:
     return {
         "id": bot.id,
@@ -224,6 +262,8 @@ async def handle_forward_message(bot: Bot, params: Dict[str, Any], db: AsyncSess
     await db.commit()
     await db.refresh(new_msg)
 
+    photo_sizes, video_obj, document_obj = _build_media_fields(new_msg.media_type, new_msg.file_name)
+
     tg_msg = build_message_dict(
         message_id=new_msg.id,
         date=new_msg.date,
@@ -233,7 +273,11 @@ async def handle_forward_message(bot: Bot, params: Dict[str, Any], db: AsyncSess
         from_is_bot=True,
         from_first_name=bot.name,
         from_username=bot.username,
-        text=new_msg.text
+        text=None if (photo_sizes or video_obj or document_obj) else new_msg.text,
+        caption=new_msg.text if (photo_sizes or video_obj or document_obj) else None,
+        photo=photo_sizes,
+        video=video_obj,
+        document=document_obj
     )
 
     await event_bus.broadcast("chat_message", {
@@ -567,6 +611,92 @@ async def handle_send_document(bot: Bot, params: Dict[str, Any], db: AsyncSessio
 
     return tg_msg
 
+async def handle_send_video(bot: Bot, params: Dict[str, Any], db: AsyncSession, files=None) -> Dict[str, Any]:
+    chat_id_raw = params.get("chat_id")
+    if not chat_id_raw:
+        raise TelegramApiException(400, "Bad Request: chat_id is required")
+
+    chat = await _get_or_create_chat(db, bot.id, chat_id_raw)
+    caption = params.get("caption")
+    reply_markup = parse_reply_markup(params.get("reply_markup"))
+
+    file_id = f"video_{uuid.uuid4().hex[:12]}"
+    file_url = ""
+    filename = "video.mp4"
+
+    # Check uploaded file
+    if files and "video" in files:
+        uploaded_file = files["video"]
+        filename = uploaded_file.filename or filename
+        saved_name = f"{uuid.uuid4().hex}_{filename}"
+        save_path = settings.upload_dir / saved_name
+        content = await uploaded_file.read()
+        with open(save_path, "wb") as f:
+            f.write(content)
+        file_url = f"{settings.base_url}/uploads/{saved_name}"
+    elif params.get("video"):
+        file_url = str(params["video"])
+        filename = Path(file_url).name or filename
+
+    now = int(time.time())
+    msg = Message(
+        chat_id=chat.id,
+        from_bot_id=bot.id,
+        is_from_bot=True,
+        date=now,
+        text=caption,
+        media_type="video",
+        media_url=file_url,
+        file_name=filename,
+        reply_markup=reply_markup
+    )
+    db.add(msg)
+    await db.commit()
+    await db.refresh(msg)
+
+    video_obj = {
+        "file_id": file_id,
+        "file_unique_id": f"u_{file_id}",
+        "width": 1280,
+        "height": 720,
+        "duration": 0,
+        "file_name": filename,
+        "file_size": 102400
+    }
+
+    tg_msg = build_message_dict(
+        message_id=msg.id,
+        date=msg.date,
+        chat_id=chat.id,
+        chat_type=chat.type,
+        from_id=bot.id,
+        from_is_bot=True,
+        from_first_name=bot.name,
+        from_username=bot.username,
+        caption=caption,
+        video=video_obj,
+        reply_markup=reply_markup
+    )
+
+    await event_bus.broadcast("chat_message", {
+        "message": {
+            "id": msg.id,
+            "chat_id": chat.id,
+            "from_bot_id": bot.id,
+            "from_user_id": None,
+            "is_from_bot": True,
+            "date": msg.date,
+            "text": msg.text,
+            "media_type": "video",
+            "media_url": file_url,
+            "file_name": filename,
+            "reply_markup": msg.reply_markup,
+            "created_at": msg.created_at.isoformat()
+        }
+    })
+
+    return tg_msg
+
 HANDLERS = {
     "getMe": handle_get_me,
     "getUpdates": handle_get_updates,
@@ -582,5 +712,6 @@ HANDLERS = {
     "getChatMember": handle_get_chat_member,
     "answerCallbackQuery": handle_answer_callback_query,
     "sendPhoto": handle_send_photo,
+    "sendVideo": handle_send_video,
     "sendDocument": handle_send_document,
 }

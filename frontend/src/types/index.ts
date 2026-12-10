@@ -71,7 +71,7 @@ export interface Message {
   text?: string;
   reply_to_message_id?: number;
   reply_markup?: InlineKeyboardMarkup | ReplyKeyboardMarkup | any;
-  media_type?: 'photo' | 'document';
+  media_type?: 'photo' | 'video' | 'document';
   media_url?: string;
   file_name?: string;
   created_at: string;

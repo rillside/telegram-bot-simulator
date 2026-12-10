@@ -18,6 +18,7 @@ from backend.app.bot_api.updates import (
     build_callback_query_update
 )
 from backend.app.bot_api.polling import update_queue_manager
+from backend.app.bot_api.methods import _build_media_fields
 
 class MessageService:
     @staticmethod
@@ -62,6 +63,13 @@ class MessageService:
         await db.commit()
         await db.refresh(msg)
 
+        # Build the media attachment (if any) in Telegram's shape, so the bot
+        # actually receives a photo/video/document field on the update, not
+        # just a bare text/caption.
+        photo_sizes, video_obj, document_obj = (
+            _build_media_fields(media_type, file_name) if (media_type and media_url) else (None, None, None)
+        )
+
         # Build Telegram Message dict
         tg_msg = build_message_dict(
             message_id=msg.id,
@@ -73,7 +81,11 @@ class MessageService:
             from_first_name=user.first_name,
             from_last_name=user.last_name,
             from_username=user.username,
-            text=msg.text
+            text=None if (photo_sizes or video_obj or document_obj) else msg.text,
+            caption=msg.text if (photo_sizes or video_obj or document_obj) else None,
+            photo=photo_sizes,
+            video=video_obj,
+            document=document_obj
         )
 
         # Create Update record

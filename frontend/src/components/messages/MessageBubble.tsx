@@ -45,6 +45,13 @@ export const MessageBubble: React.FC<Props> = ({ message, chatId, onInlineClick,
           </div>
         )}
 
+        {/* Media: Video */}
+        {message.media_type === 'video' && message.media_url && (
+          <div className="mb-2 rounded-lg overflow-hidden border border-black/20 max-h-80 bg-black/20">
+            <video src={message.media_url} controls className="w-full h-full max-h-80" />
+          </div>
+        )}
+
         {/* Media: Document */}
         {message.media_type === 'document' && (
           <div className="mb-2 flex items-center gap-2.5 p-2 rounded-lg bg-black/20 border border-white/10">

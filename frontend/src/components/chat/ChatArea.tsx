@@ -16,6 +16,7 @@ interface Props {
   debugMode: boolean;
   onToggleDebugMode: () => void;
   onSendMessage: (text: string) => void;
+  onSendMedia: (file: File, mediaType: 'photo' | 'video' | 'document', caption?: string) => void;
   onInlineClick: (messageId: number, callbackData: string) => Promise<void>;
 }
 
@@ -30,6 +31,7 @@ export const ChatArea: React.FC<Props> = ({
   debugMode,
   onToggleDebugMode,
   onSendMessage,
+  onSendMedia,
   onInlineClick,
 }) => {
   if (!chat) {
@@ -86,6 +88,7 @@ export const ChatArea: React.FC<Props> = ({
       {/* Input */}
       <MessageInput
         onSendMessage={onSendMessage}
+        onSendMedia={onSendMedia}
         replyMarkup={activeReplyMarkup}
       />
     </div>

@@ -16,6 +16,7 @@ def build_message_dict(
     reply_markup: Optional[Dict[str, Any]] = None,
     photo: Optional[list] = None,
     document: Optional[Dict[str, Any]] = None,
+    video: Optional[Dict[str, Any]] = None,
     caption: Optional[str] = None
 ) -> Dict[str, Any]:
     msg = {
@@ -48,6 +49,8 @@ def build_message_dict(
         msg["photo"] = photo
     if document:
         msg["document"] = document
+    if video:
+        msg["video"] = video
     if caption:
         msg["caption"] = caption
     return msg
